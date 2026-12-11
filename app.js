@@ -1,19 +1,25 @@
-// Mental Math Drill: screens, the question loop, scoring, explanations.
+// Mental Math Drill: screens, the question loops (Board, Flow and Yours / Mine), scoring, explanations.
 (function () {
   'use strict';
-  const B = window.MMBoard, Q = window.MMCombos;
+  const B = window.MMBoard, Q = window.MMCombos, FL = window.MMFlow;
   const $ = (id) => document.getElementById(id);
   const fmt = B.fmt, fmtK = B.fmtK;
 
   // ---------------------------------------------------------------- config
-  const DEFAULTS = { delta1: 'future', tick: 5, nStrikes: 5, level: 'simple', dynamic: false, showLegs: true, minutes: 3, answer: 'theo' };
+  const DEFAULTS = { mode: 'board', flowLegs: 4, flowNums: 'ttf', ysExp: 2, ysSide: 4, ysStep: 0.5, ysCal: true, ysRival: 3, ysMove: true, delta1: 'future', tick: 5, nStrikes: 5, level: 'simple', dynamic: false, showLegs: true, minutes: 3, answer: 'theo' };
   let cfg = Object.assign({}, DEFAULTS);
   try { Object.assign(cfg, JSON.parse(localStorage.getItem('mmdrill.cfg') || '{}')); } catch (e) { /* no storage */ }
   const saveCfg = () => { try { localStorage.setItem('mmdrill.cfg', JSON.stringify(cfg)); } catch (e) { /* ignore */ } };
 
+  const MODE_SUB = {
+    board: 'A full board of theos and widths. Price the combos underneath it as fast as you can, as a theo and total width or as your market (bid / offer). Widths are the tightest the board can make. Rates are zero.',
+    flow: 'Zetamac-style sums, no board: add up 2 to 4 prices shaped like spreads, straddles, flies and condors. With TTF sheet numbers every price is a real option price off a TTF-style sheet. Type the answer and the next one appears as soon as it is right.',
+    speed: 'A TTF-style sheet (fair value and delta). A price gets called in a structure: say Yours (Y) to a bid above fair, Mine (M) to an offer below fair, and stay quiet (Space) otherwise. Beat the rival to it.',
+  };
+
   const LEVEL_HINT = {
-    simple: 'Call and put spreads, straddles, strangles, risk reversals, synthetic futures, P+S and buy-writes.',
-    advanced: 'Mostly: wide spreads, call/put/iron flies, call/put/iron condors, boxes, conversions, collars and 1x2s — plus the simple ones.',
+    simple: 'Call and put spreads (incl. wide call spreads), call and put flies, straddles, strangles, risk reversals, synthetic futures, P+S and buy-writes (those three Board only). Yours / Mine: call and put calendars.',
+    advanced: 'Mostly: wide put spreads, iron and broken flies, call/put/iron condors, ladders, boxes, conversions, collars and 1x2s — plus the simple ones. Yours / Mine: straddle calendars too.',
   };
 
   const ANSWER_HINT = {
@@ -28,6 +34,39 @@
   }
 
   function bindConfig() {
+    const syncMode = () => {
+      $('modeSub').textContent = MODE_SUB[cfg.mode];
+      document.querySelectorAll('[data-modes]').forEach(el => el.classList.toggle('hidden', !el.dataset.modes.split(' ').includes(cfg.mode)));
+    };
+    document.querySelectorAll('input[name="mode"]').forEach(r => {
+      r.checked = r.value === cfg.mode;
+      r.addEventListener('change', () => { cfg.mode = r.value; saveCfg(); syncMode(); });
+    });
+    syncMode();
+    document.querySelectorAll('input[name="flowLegs"]').forEach(r => {
+      r.checked = +r.value === cfg.flowLegs;
+      r.addEventListener('change', () => { cfg.flowLegs = +r.value; saveCfg(); });
+    });
+    document.querySelectorAll('input[name="flowNums"]').forEach(r => {
+      r.checked = r.value === cfg.flowNums;
+      r.addEventListener('change', () => { cfg.flowNums = r.value; saveCfg(); });
+    });
+    document.querySelectorAll('input[name="ysExp"]').forEach(r => {
+      r.checked = +r.value === cfg.ysExp;
+      r.addEventListener('change', () => { cfg.ysExp = +r.value; saveCfg(); });
+    });
+    document.querySelectorAll('input[name="ysStep"]').forEach(r => {
+      r.checked = +r.value === cfg.ysStep;
+      r.addEventListener('change', () => { cfg.ysStep = +r.value; saveCfg(); });
+    });
+    $('cfgYsSide').value = cfg.ysSide; $('ysSideLabel').textContent = cfg.ysSide;
+    $('cfgYsSide').addEventListener('input', e => { cfg.ysSide = +e.target.value; $('ysSideLabel').textContent = cfg.ysSide; saveCfg(); });
+    $('cfgYsRival').value = cfg.ysRival; $('ysRivalLabel').textContent = cfg.ysRival.toFixed(1) + 's';
+    $('cfgYsRival').addEventListener('input', e => { cfg.ysRival = +e.target.value; $('ysRivalLabel').textContent = cfg.ysRival.toFixed(1) + 's'; saveCfg(); });
+    $('cfgYsMove').checked = cfg.ysMove;
+    $('cfgYsMove').addEventListener('change', e => { cfg.ysMove = e.target.checked; saveCfg(); });
+    $('cfgYsCal').checked = cfg.ysCal;
+    $('cfgYsCal').addEventListener('change', e => { cfg.ysCal = e.target.checked; saveCfg(); });
     const syncAnswer = () => { $('answerHint').textContent = ANSWER_HINT[cfg.answer]; };
     document.querySelectorAll('input[name="answer"]').forEach(r => {
       r.checked = r.value === cfg.answer;
@@ -56,8 +95,9 @@
     $('cfgDynamic').addEventListener('change', e => { cfg.dynamic = e.target.checked; saveCfg(); });
     $('cfgShowLegs').checked = cfg.showLegs;
     $('cfgShowLegs').addEventListener('change', e => { cfg.showLegs = e.target.checked; saveCfg(); });
-    $('startBtn').addEventListener('click', () => countdown(startDrill));
-    $('retryBtn').addEventListener('click', () => countdown(startDrill));
+    const start = () => countdown(cfg.mode === 'flow' ? startFlow : cfg.mode === 'speed' ? startSpeed : startDrill);
+    $('startBtn').addEventListener('click', start);
+    $('retryBtn').addEventListener('click', start);
     $('reconfigBtn').addEventListener('click', () => show('config'));
     $('fullscreenBtn').addEventListener('click', () => {
       if (!document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => {});
@@ -65,11 +105,15 @@
     });
   }
 
+  let curScreen = 'config';
   function show(screen) {
     $('configScreen').classList.toggle('hidden', screen !== 'config');
     $('drillScreen').classList.toggle('hidden', screen !== 'drill');
+    $('flowScreen').classList.toggle('hidden', screen !== 'flow');
+    $('speedScreen').classList.toggle('hidden', screen !== 'speed');
+    curScreen = screen;
     $('resultsScreen').classList.toggle('hidden', screen !== 'results');
-    $('explainBtn').classList.toggle('hidden', screen !== 'drill' || !S || !S.last);
+    $('explainBtn').classList.toggle('hidden', !((screen === 'drill' && S && S.last) || (screen === 'speed' && YS && YS.last)));
   }
 
   function countdown(then) {
@@ -116,6 +160,7 @@
   let timerIv = null;
 
   function startDrill() {
+    clearInterval(ysIv); YS = null; FS = null;
     const sess = B.newSession({ tick: cfg.tick, nStrikes: cfg.nStrikes, delta1: cfg.delta1 });
     S = {
       sess, board: sess.board,
@@ -347,6 +392,7 @@
   function closeExplain() {
     $('explain').classList.add('hidden');
     resume();
+    ysResume();
     if (S && S.phase === 'answer') $('inTheo').focus();
     else if (S) $('answerForm').querySelector('.go-btn').focus();
   }
@@ -389,6 +435,308 @@
     show('results');
   }
 
+  // ---------------------------------------------------------------- flow
+  // Zetamac-style: one box, the next sum appears the moment the box holds the right answer. Enter on a wrong
+  // answer shakes the box and counts a miss; Skip shows the answer and moves on.
+  let FS = null;
+
+  function startFlow() {
+    S = null;
+    clearInterval(ysIv); YS = null;
+    FS = { nums: cfg.flowNums, tick: cfg.tick, maxLegs: cfg.flowLegs, minutes: cfg.minutes, score: 0, misses: 0, log: [], q: null, qStart: 0, qMisses: 0, endAt: performance.now() + cfg.minutes * 60000 };
+    $('flowHistory').innerHTML = '';
+    $('flowFeedback').textContent = 'It moves on as soon as your answer is right. Negatives are fine.';
+    show('flow');
+    flowNext();
+    clearInterval(timerIv);
+    timerIv = setInterval(flowTick, 200);
+    flowTick();
+  }
+
+  function flowTick() {
+    if (!FS) return;
+    const ms = Math.max(0, FS.endAt - performance.now());
+    const s = Math.ceil(ms / 1000);
+    $('flowTimer').textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+    if (ms <= 0) endFlow();
+  }
+
+  function flowNext() {
+    FS.q = (FS.nums === 'wide' ? FL.nextQuestion : FL.nextQuestionSheet)(FS.tick, Math.random, FS.q && FS.q.text, FS.maxLegs);
+    $('flowWhat').textContent = FS.q.what || '';
+    FS.qStart = performance.now();
+    FS.qMisses = 0;
+    $('flowExpr').textContent = FS.q.text + ' =';
+    $('flowIn').value = '';
+    $('flowIn').classList.remove('shake');
+    $('flowIn').focus();
+    $('flowScore').textContent = FS.score;
+  }
+
+  function flowRecord(ok) {
+    const rec = { q: FS.q, ok, misses: FS.qMisses, secs: (performance.now() - FS.qStart) / 1000 };
+    FS.log.push(rec);
+    const div = document.createElement('div');
+    div.className = 'h-item';
+    div.innerHTML = `<div class="h-l">${rec.q.text}</div>
+      <div class="h-a">${ok ? '<span class="h-ok">✓</span>' : '<span class="h-bad">✗</span>'} ${fmt(rec.q.answer)} &nbsp; <span class="muted">${ok ? rec.secs.toFixed(1) + 's' : 'skipped'}</span></div>`;
+    $('flowHistory').prepend(div);
+  }
+
+  function flowInput() {
+    if (!FS) return;
+    $('flowIn').classList.remove('shake');
+    if (parseCents($('flowIn').value) !== FS.q.answer) return;
+    FS.score++;
+    flowRecord(true);
+    $('flowFeedback').textContent = '';
+    flowNext();
+  }
+
+  function flowEnter() {
+    if (!FS || $('flowIn').value.trim() === '') return;
+    FS.misses++; FS.qMisses++;
+    const el = $('flowIn');
+    el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake');
+  }
+
+  function flowSkip() {
+    if (!FS) return;
+    flowRecord(false);
+    $('flowFeedback').innerHTML = `<span class="bad">${FS.q.text} = ${fmt(FS.q.answer)}</span>`;
+    flowNext();
+  }
+
+  function endFlow() {
+    clearInterval(timerIv);
+    if (!FS) return;
+    const log = FS.log, right = log.filter(r => r.ok);
+    const avg = (rs) => rs.length ? (rs.reduce((s, r) => s + r.secs, 0) / rs.length).toFixed(1) + 's' : '–';
+    const mins = Math.max((performance.now() - (FS.endAt - FS.minutes * 60000)) / 60000, 1 / 60);
+    $('finalScore').textContent = `${FS.score} right`;
+    let h = `<div class="stat-row">
+      <div class="stat"><b>${(FS.score / mins).toFixed(1)}</b>per minute</div>
+      <div class="stat"><b>${avg(right)}</b>avg time</div>
+      <div class="stat"><b>${log.length - right.length}</b>skipped</div>
+      <div class="stat"><b>${FS.misses}</b>wrong entries</div></div>`;
+    const by = {};
+    log.forEach(r => {
+      const f = by[r.q.shape] || (by[r.q.shape] = { n: 0, ok: 0, secs: 0, misses: 0 });
+      f.n++; f.misses += r.misses;
+      if (r.ok) { f.ok++; f.secs += r.secs; }
+    });
+    const rows = Object.entries(by).sort((a, b) => a[0].localeCompare(b[0]));
+    if (rows.length) {
+      h += '<table><tr><th>Sum</th><th>asked</th><th>right</th><th>wrong entries</th><th>avg time</th></tr>';
+      rows.forEach(([name, f]) => {
+        h += `<tr><td>${name}</td><td>${f.n}</td><td>${f.ok}/${f.n}</td><td>${f.misses}</td><td>${f.ok ? (f.secs / f.ok).toFixed(1) + 's' : '–'}</td></tr>`;
+      });
+      h += '</table>';
+    }
+    h += `<p class="muted" style="font-size:.85em">Tick ${fmt(FS.tick)} · ${FS.maxLegs === 2 ? '2 legs' : 'up to ' + FS.maxLegs + ' legs'} · ${FS.minutes} min · ${FS.nums === 'wide' ? 'wide-range' : 'TTF sheet'} numbers.</p>`;
+    $('finalStats').innerHTML = h;
+    FS = null;
+    show('results');
+  }
+
+  // ---------------------------------------------------------------- yours / mine
+  // A TTF-style sheet (fair value and delta only). A price is called in a structure; Y = "Yours" (sell to a bid
+  // above fair), M = "Mine" (buy an offer below fair), Space = pass. A rival calls the good ones after its reaction
+  // time; it never calls a bad one. +1 for beating the rival or staying quiet on a trap, -2 for a wrong call.
+  const SPD = window.MMSpeed, SHT = window.MMSheet;
+  let YS = null;
+  let ysIv = null;
+
+  function sheetHTML(sheet, hl, prev) {
+    hl = hl || new Set();
+    const mv = (now, before) => (prev && before !== undefined && now !== before ? (now > before ? ' up' : ' down') : '');
+    const n = sheet.exps.length;
+    let h = '<table class="sheet"><thead><tr><th rowspan="2" class="sk">Strike</th>';
+    sheet.exps.forEach((x, e) => {
+      h += `<th colspan="4" class="sx${e ? ' gap' : ''}">${x.name}<small>F ${fmt(x.F)} · ${x.days}d</small></th>`;
+    });
+    h += '</tr><tr>';
+    sheet.exps.forEach((x, e) => { h += `<th class="${e ? 'gap' : ''}">Call</th><th>Δ</th><th>Put</th><th>Δ</th>`; });
+    h += '</tr></thead><tbody>';
+    const atm = sheet.exps.map(x => SHT.atmIndex(x));
+    sheet.strikes.forEach((K, i) => {
+      h += `<tr><td class="sk">${fmtK(K)}</td>`;
+      sheet.exps.forEach((x, e) => {
+        const r = x.rows[i], a = atm[e] === i ? ' atm' : '';
+        const c = (id) => `${a}${hl.has(id) ? ' hl' : ''}`;
+        const pr = prev && prev.exps[e] && prev.exps[e].rows[i];
+        h += `<td class="px${e ? ' gap' : ''}${c(`${e}C${i}`)}${mv(r.C, pr && pr.C)}">${fmt(r.C)}</td><td class="dl${a}">${r.dC}</td>`;
+        h += `<td class="px${c(`${e}P${i}`)}${mv(r.P, pr && pr.P)}">${fmt(r.P)}</td><td class="dl${a}">${r.dP}</td>`;
+      });
+      h += '</tr>';
+    });
+    return h + `</tbody></table><div class="bd-meta">Fair value and delta (puts negative). Pink = at the money in that month. Rates 0, so C − P = F − K.</div>`;
+  }
+
+  function newYSSheet() {
+    return SHT.newSheet({ tick: 1, nExp: cfg.ysExp, nSide: cfg.ysSide, step: cfg.ysStep });
+  }
+
+  function startSpeed() {
+    S = null; FS = null;
+    YS = {
+      cfg: Object.assign({}, cfg), sheet: newYSSheet(), score: 0, log: [], call: null, n: 0,
+      endAt: performance.now() + cfg.minutes * 60000, pausedAt: null, phase: 'idle', last: null,
+    };
+    $('ysHistory').innerHTML = '';
+    $('ysSheet').innerHTML = sheetHTML(YS.sheet);
+    show('speed');
+    ysNext();
+    clearInterval(ysIv);
+    ysIv = setInterval(ysTick, 40);
+  }
+
+  function ysNow() { return YS.pausedAt !== null ? YS.pausedAt : performance.now(); }
+
+  function ysNext() {
+    if (YS.cfg.ysMove && YS.n > 0 && YS.n % 20 === 0) {
+      const prev = YS.sheet;
+      YS.sheet = SHT.moveSheet(prev);
+      $('ysSheet').innerHTML = sheetHTML(YS.sheet, null, prev);
+      setTimeout(() => document.querySelectorAll('#ysSheet td.up, #ysSheet td.down').forEach(el => el.classList.remove('up', 'down')), 1800);
+      const moves = YS.sheet.exps.map((x, e) => { const d = x.F - prev.exps[e].F; return `${x.name} ${fmt(prev.exps[e].F)} → ${fmt(x.F)} (${d >= 0 ? '+' : ''}${fmt(d)})`; });
+      toast('Market moved: ' + moves.join(' · '));
+      const div = document.createElement('div');
+      div.className = 'h-item h-move'; div.textContent = 'Market moved: ' + moves.join(', ');
+      $('ysHistory').prepend(div);
+    }
+    const base = YS.cfg.ysRival * 1000;
+    const c = SPD.nextCall(YS.sheet, { level: YS.cfg.level, calendars: YS.cfg.ysCal }, Math.random, YS.call && YS.call.label);
+    YS.call = c;
+    YS.t0 = performance.now();
+    YS.window = base * 1.35;
+    YS.rivalAt = c.answer === 'pass' ? null : base * (0.75 + Math.random() * 0.5);
+    YS.phase = 'live';
+    YS.n++;
+    $('ysCount').textContent = `Call ${YS.n}`;
+    $('ysStruct').textContent = c.label;
+    $('ysPrice').textContent = SPD.callText(c);
+    $('ysPrice').className = c.side === 'bid' ? 'bid' : 'offer';
+    $('ysFeedback').innerHTML = '<span class="muted">Y = Yours · M = Mine · Space = pass</span>';
+    document.querySelectorAll('#ysBtns button').forEach(b => { b.disabled = false; });
+    $('ysScore').textContent = YS.score;
+  }
+
+  function ysTick() {
+    if (!YS) return;
+    const now = ysNow();
+    const ms = Math.max(0, YS.endAt - now);
+    const s = Math.ceil(ms / 1000);
+    $('ysTimer').textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+    if (YS.pausedAt !== null) return;
+    if (ms <= 0) { endSpeed(); return; }
+    if (YS.phase !== 'live') return;
+    const el = now - YS.t0;
+    $('ysBar').style.width = Math.min(100, 100 * el / YS.window) + '%';
+    if (YS.rivalAt !== null && el >= YS.rivalAt) ysResolve('rival');
+    else if (YS.rivalAt === null && el >= YS.window) ysResolve('quiet');
+  }
+
+  function ysAct(a) { if (YS && YS.phase === 'live' && YS.pausedAt === null) ysResolve(a); }
+
+  function ysResolve(a) {
+    const c = YS.call, secs = (performance.now() - YS.t0) / 1000;
+    YS.phase = 'shown';
+    document.querySelectorAll('#ysBtns button').forEach(b => { b.disabled = true; });
+    let pts = 0, res;
+    if (a === 'rival') { res = 'lost'; }
+    else if (a === 'quiet' || a === 'pass') { res = c.answer === 'pass' ? 'quiet' : 'missed'; pts = c.answer === 'pass' ? 1 : 0; }
+    else if (a === c.answer) { res = 'won'; pts = 1; }
+    else { res = 'wrong'; pts = -2; }
+    YS.score += pts;
+    const rec = { c, a, res, pts, secs, sheet: YS.sheet };
+    YS.log.push(rec); YS.last = rec;
+    $('explainBtn').classList.remove('hidden');
+    $('ysScore').textContent = YS.score;
+    const word = { yours: 'Yours', mine: 'Mine', pass: 'stay quiet' }[c.answer];
+    const ticks = Math.abs(c.price - c.theo) / YS.sheet.tick;
+    const rel = c.price === c.theo ? 'at fair' : `${ticks} tick${ticks === 1 ? '' : 's'} ${c.price > c.theo ? 'above' : 'below'} fair`;
+    const why = `Fair ${fmt(c.theo)} → ${SPD.callText(c)} is ${rel}: <b>${word}</b>.`;
+    const head = {
+      won: `<span class="good">✓ ${word}! (${secs.toFixed(2)}s) +1</span>`,
+      quiet: `<span class="good">✓ Stayed quiet +1</span>`,
+      lost: `<span class="bad">Rival: “${word}!” — too slow</span>`,
+      missed: `<span class="bad">Missed it — that was ${word}</span>`,
+      wrong: `<span class="bad">✗ ${a === 'yours' ? 'Yours' : 'Mine'} was wrong −2</span>${(c.side === 'bid' && a === 'mine') || (c.side === 'offer' && a === 'yours') ? ' <span class="muted">(you can’t ' + (a === 'mine' ? 'buy from a bid' : 'sell to an offer') + ')</span>' : ''}`,
+    }[res];
+    $('ysFeedback').innerHTML = `${head}<br>${why}`;
+    const div = document.createElement('div');
+    div.className = 'h-item';
+    div.innerHTML = `<div class="h-l">${c.label}</div><div class="h-a">${SPD.callText(c)} · fair ${fmt(c.theo)} · <span class="${pts > 0 ? 'h-ok' : 'h-bad'}">${res} ${pts > 0 ? '+' : ''}${pts}</span></div>`;
+    $('ysHistory').prepend(div);
+    setTimeout(() => { if (YS && YS.phase === 'shown' && YS.pausedAt === null) ysNext(); else if (YS) YS.phase = 'waitNext'; }, pts > 0 ? 1100 : 2600);
+  }
+
+  function ysPause() { if (YS && YS.pausedAt === null) YS.pausedAt = performance.now(); }
+  function ysResume() {
+    if (YS && YS.pausedAt !== null) {
+      const dt = performance.now() - YS.pausedAt;
+      YS.endAt += dt; YS.t0 += dt; YS.pausedAt = null;
+      if (YS.phase === 'waitNext') ysNext();
+    }
+  }
+
+  function openSpeedExplain() {
+    if (!YS || !YS.last) return;
+    ysPause();
+    const { c, sheet } = YS.last;
+    const hl = new Set(c.legs.map(l => `${l.e}${l.k}${l.i}`));
+    let t = '<table><tr><th>Leg</th><th>qty</th><th>fair</th><th>qty × fair</th></tr>';
+    c.legs.forEach(l => {
+      const x = sheet.exps[l.e], p = l.k === 'F' ? x.F : x.rows[l.i][l.k];
+      const nm = l.k === 'F' ? `${x.name} future` : `${sheet.exps.length > 1 ? x.name + ' ' : ''}${fmtK(x.rows[l.i].K)} ${l.k === 'C' ? 'call' : 'put'}`;
+      t += `<tr><td>${nm}</td><td>${l.q > 0 ? '+' : ''}${l.q}</td><td>${fmt(p)}</td><td>${fmt(l.q * p)}</td></tr>`;
+    });
+    if (c.cash) t += `<tr><td>cash</td><td></td><td></td><td>${fmt(c.cash)}</td></tr>`;
+    t += `<tr class="tot"><td>Fair</td><td></td><td></td><td>${fmt(c.theo)}</td></tr></table>`;
+    const word = { yours: 'Yours — sell it to them', mine: 'Mine — buy it from them', pass: 'stay quiet' }[c.answer];
+    let why = `<p><b>${c.label}</b></p>${t}`;
+    why += `<p>Called: <span class="eq">${SPD.callText(c)}</span> against fair <b>${fmt(c.theo)}</b> → <b>${word}</b>.</p>`;
+    why += '<p class="muted">A bid above fair is yours; an offer below fair is mine. A bid at or under fair, or an offer at or over it, you leave alone — and you can never sell to an offer or buy from a bid.</p>';
+    $('explain').innerHTML = `<div class="ex-card">
+      <div class="ex-head"><h2>Explain last call</h2><span class="muted">Timer paused</span><button class="ex-close" id="exClose">Close (Esc)</button></div>
+      <div class="ex-body"><div class="sheetwrap">${sheetHTML(sheet, hl)}</div><div class="ex-why">${why}</div></div></div>`;
+    $('explain').classList.remove('hidden');
+    $('exClose').addEventListener('click', closeExplain);
+  }
+
+  function endSpeed() {
+    clearInterval(ysIv);
+    if (!YS) return;
+    $('explain').classList.add('hidden');
+    const log = YS.log, cnt = (r) => log.filter(x => x.res === r).length;
+    const goods = log.filter(x => x.c.answer !== 'pass'), traps = log.filter(x => x.c.answer === 'pass');
+    const wins = log.filter(x => x.res === 'won');
+    const avg = wins.length ? (wins.reduce((s, r) => s + r.secs, 0) / wins.length).toFixed(2) + 's' : '–';
+    $('finalScore').textContent = `${YS.score} points`;
+    let h = `<div class="stat-row">
+      <div class="stat"><b>${log.length}</b>calls</div>
+      <div class="stat"><b>${cnt('won')}/${goods.length}</b>won</div>
+      <div class="stat"><b>${cnt('lost')}</b>rival first</div>
+      <div class="stat"><b>${cnt('quiet')}/${traps.length}</b>traps avoided</div>
+      <div class="stat"><b>${cnt('wrong')}</b>wrong calls</div>
+      <div class="stat"><b>${avg}</b>avg win time</div></div>`;
+    const fam = {};
+    log.forEach(r => {
+      const f = fam[r.c.familyName] || (fam[r.c.familyName] = { n: 0, ok: 0, wrong: 0, secs: 0, w: 0 });
+      f.n++; if (r.pts > 0) f.ok++; if (r.res === 'wrong') f.wrong++; if (r.res === 'won') { f.secs += r.secs; f.w++; }
+    });
+    const rows = Object.entries(fam).sort((a, b) => a[1].ok / a[1].n - b[1].ok / b[1].n);
+    if (rows.length) {
+      h += '<table><tr><th>Structure</th><th>calls</th><th>right</th><th>wrong calls</th><th>avg win time</th></tr>';
+      rows.forEach(([name, f]) => { h += `<tr><td>${name}</td><td>${f.n}</td><td>${f.ok}/${f.n}</td><td>${f.wrong}</td><td>${f.w ? (f.secs / f.w).toFixed(2) + 's' : '–'}</td></tr>`; });
+      h += '</table><p class="muted" style="font-size:.85em">Weakest first. Rival reaction ~' + YS.cfg.ysRival.toFixed(1) + 's.</p>';
+    }
+    $('finalStats').innerHTML = h;
+    YS = null;
+    show('results');
+  }
+
   // ---------------------------------------------------------------- keys
   function bindDrill() {
     $('answerForm').addEventListener('submit', (e) => { e.preventDefault(); submit(false); });
@@ -400,7 +748,22 @@
     });
     $('skipBtn').addEventListener('click', () => { if (S.phase === 'answer') submit(true); else advance(); });
     $('endBtn').addEventListener('click', () => endDrill());
-    $('explainBtn').addEventListener('click', openExplain);
+    $('explainBtn').addEventListener('click', () => (curScreen === 'speed' ? openSpeedExplain() : openExplain()));
+    $('btnYours').addEventListener('click', () => ysAct('yours'));
+    $('btnMine').addEventListener('click', () => ysAct('mine'));
+    $('btnPass').addEventListener('click', () => ysAct('pass'));
+    $('ysEndBtn').addEventListener('click', () => endSpeed());
+    document.addEventListener('keydown', (e) => {
+      if (curScreen !== 'speed' || !$('explain').classList.contains('hidden')) return;
+      const k = e.key.toLowerCase();
+      if (k === 'y') { e.preventDefault(); ysAct('yours'); }
+      else if (k === 'm') { e.preventDefault(); ysAct('mine'); }
+      else if (k === ' ') { e.preventDefault(); ysAct('pass'); }
+    });
+    $('flowForm').addEventListener('submit', (e) => { e.preventDefault(); flowEnter(); });
+    $('flowIn').addEventListener('input', flowInput);
+    $('flowSkipBtn').addEventListener('click', flowSkip);
+    $('flowEndBtn').addEventListener('click', endFlow);
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape' && !$('explain').classList.contains('hidden')) closeExplain();
     });

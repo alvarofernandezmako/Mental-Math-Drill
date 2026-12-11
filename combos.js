@@ -10,6 +10,8 @@
 //   call / put condor  = +1 -1 -1 +1        iron condor      = sell the inner strangle, buy the outer (a credit)
 //   box K1/K2          = call spread + put spread           conversion K = +F +P -C
 //   collar K1/K2       = +F +P1 -C2         1x2 call spread  = +C1 -2C2      1x2 put spread = +P2 -2P1
+//   broken call fly K1/K2/K3 (K2-K1 = 2 x (K3-K2)) = +C1 -2C2 +C3   broken put fly: the mirror image
+//   call ladder K1/K2/K3 = +C1 -C2 -C3      put ladder K3/K2/K1 = +P3 -P2 -P1
 (function (root) {
   'use strict';
   const B = (typeof module !== 'undefined' && module.exports) ? require('./board.js') : root.MMBoard;
@@ -88,7 +90,7 @@
 
     // ------------------------------------------------ advanced
     callSpreadWide: {
-      name: 'Wide call spread', level: 'advanced', minStrikes: 3,
+      name: 'Wide call spread', level: 'simple', minStrikes: 3,
       make(b, rng) {
         const [i, j] = pair(b, rng, 2, 6);
         return { label: `${k(b, i)}/${k(b, j)} call spread`, legs: [C(i, 1), C(j, -1)] };
@@ -102,14 +104,14 @@
       },
     },
     callFly: {
-      name: 'Call fly', level: 'advanced', minStrikes: 3,
+      name: 'Call fly', level: 'simple', minStrikes: 3,
       make(b, rng) {
         const [i, m, j] = fly(b, rng);
         return { label: `${k(b, i)}/${k(b, m)}/${k(b, j)} call fly`, legs: [C(i, 1), C(m, -2), C(j, 1)] };
       },
     },
     putFly: {
-      name: 'Put fly', level: 'advanced', minStrikes: 3,
+      name: 'Put fly', level: 'simple', minStrikes: 3,
       make(b, rng) {
         const [i, m, j] = fly(b, rng);
         return { label: `${k(b, i)}/${k(b, m)}/${k(b, j)} put fly`, legs: [P(i, 1), P(m, -2), P(j, 1)] };
@@ -123,6 +125,42 @@
           label: `${k(b, i)}/${k(b, m)}/${k(b, j)} iron fly (sell the straddle, buy the wings)`,
           legs: [C(m, 1), P(m, 1), P(i, -1), C(j, -1)],
           note: 'priced as the credit you take in',
+        };
+      },
+    },
+    brokenCallFly: {
+      name: 'Broken call fly', level: 'advanced', minStrikes: 4,
+      make(b, rng) {
+        const d = 1, n = b.rows.length;
+        const i = rndInt(rng, 0, n - 1 - 3 * d), m = i + 2 * d, j = m + d;
+        return { label: `${k(b, i)}/${k(b, m)}/${k(b, j)} broken call fly`, legs: [C(i, 1), C(m, -2), C(j, 1)] };
+      },
+    },
+    brokenPutFly: {
+      name: 'Broken put fly', level: 'advanced', minStrikes: 4,
+      make(b, rng) {
+        const d = 1, n = b.rows.length;
+        const l = rndInt(rng, 0, n - 1 - 3 * d), m = l + d, j = m + 2 * d;
+        return { label: `${k(b, j)}/${k(b, m)}/${k(b, l)} broken put fly`, legs: [P(j, 1), P(m, -2), P(l, 1)] };
+      },
+    },
+    callLadder: {
+      name: 'Call ladder', level: 'advanced', minStrikes: 3,
+      make(b, rng) {
+        const i = rndInt(rng, 0, b.rows.length - 3);
+        return {
+          label: `${k(b, i)}/${k(b, i + 1)}/${k(b, i + 2)} call ladder (buy ${k(b, i)}, sell ${k(b, i + 1)} and ${k(b, i + 2)})`,
+          legs: [C(i, 1), C(i + 1, -1), C(i + 2, -1)], note: 'can be a credit — enter it negative',
+        };
+      },
+    },
+    putLadder: {
+      name: 'Put ladder', level: 'advanced', minStrikes: 3,
+      make(b, rng) {
+        const i = rndInt(rng, 0, b.rows.length - 3);
+        return {
+          label: `${k(b, i + 2)}/${k(b, i + 1)}/${k(b, i)} put ladder (buy ${k(b, i + 2)}, sell ${k(b, i + 1)} and ${k(b, i)})`,
+          legs: [P(i + 2, 1), P(i + 1, -1), P(i, -1)], note: 'can be a credit — enter it negative',
         };
       },
     },

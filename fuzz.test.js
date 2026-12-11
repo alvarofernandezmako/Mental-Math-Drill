@@ -70,6 +70,13 @@ function closedForm(b, q) {
       if (q.family === 'ironCondor') return (r[c].K - r[a].K) - callCondor; // = wing - condor
       return callCondor;
     }
+    case 'brokenCallFly': case 'brokenPutFly': {
+      const m = legs.find(l => l.q === -2).i;
+      const k = q.family === 'brokenCallFly' ? 'C' : 'P';
+      return r[lo][k] - 2 * r[m][k] + r[hi][k];
+    }
+    case 'callLadder': return r[lo].C - r[lo + 1].C - r[hi].C;
+    case 'putLadder': return r[hi].P - r[hi - 1].P - r[lo].P;
     case 'callRatio': return r[lo].C - 2 * r[hi].C;
     case 'putRatio': return r[hi].P - 2 * r[lo].P;
   }
@@ -111,7 +118,7 @@ function checkQuestion(b, q, brute) {
     const m = Math.min(b.wF, ...b.rows.map(r => r.wC + r.wP));
     ok(q.width === m, `${q.label}: synthetic width ${q.width} vs ${m}`);
   }
-  if (/Spread|Fly|Condor/.test(q.family) && !/Ratio/.test(q.family)) ok(q.theo > 0, `${q.label}: theo not positive`);
+  if (/Spread|Fly|Condor/.test(q.family) && !/Ratio|Ladder/.test(q.family)) ok(q.theo > 0, `${q.label}: theo not positive`);
   if (q.family === 'callSpread' || q.family === 'callSpreadWide') {
     const is = q.legs.map(l => l.i); ok(q.theo < gapOf(Math.min(...is), Math.max(...is)), `${q.label}: spread above gap`);
   }

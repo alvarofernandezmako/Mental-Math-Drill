@@ -34,6 +34,7 @@ body { font-family: "Segoe UI", Arial, sans-serif; background: #f2f2f5; color: #
 .slider-end { font-size: .7em; color: #999; min-width: 2em; text-align: center; }
 .start-btn { display: block; width: 100%; margin-top: 12px; background: #1fa855; color: #fff; border: none; padding: 10px; border-radius: 8px; font-size: 1em; font-weight: 700; cursor: pointer; }
 .start-btn:hover { background: #188a45; }
+.mode-row { font-size: .95em; font-weight: 700; margin-bottom: 4px; }
 .gray-btn { background: #888; color: #fff; border: none; padding: 10px 18px; border-radius: 8px; font-weight: 700; cursor: pointer; }
 
 /* ---------------------------------------------------------------- countdown */
@@ -41,19 +42,19 @@ body { font-family: "Segoe UI", Arial, sans-serif; background: #f2f2f5; color: #
 #countdownNumber { color: #fff; font-size: 9em; font-weight: 800; }
 
 /* ---------------------------------------------------------------- drill */
-#drillScreen { flex: 1 1 auto; display: flex; flex-direction: column; gap: 10px; }
-#drillTop {
+#drillScreen, #flowScreen { flex: 1 1 auto; display: flex; flex-direction: column; gap: 10px; }
+#drillTop, #flowTop {
   display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; font-size: 1.1em;
   padding: 8px 130px 8px 16px; background: #fff; border: 1px solid #ddd; border-radius: 8px;
 }
-#drillTop b { color: #1554d6; }
-#timer { font-weight: 700; font-variant-numeric: tabular-nums; font-size: 1.15em; }
+#drillTop b, #flowTop b { color: #1554d6; }
+#timer, #flowTimer { font-weight: 700; font-variant-numeric: tabular-nums; font-size: 1.15em; }
 .top-right { display: flex; justify-content: flex-end; align-items: center; gap: 10px; }
 .badge { background: #fff4d6; border: 1px solid #e8c25a; color: #8a5a00; border-radius: 12px; padding: 2px 10px; font-size: .78em; font-weight: 700; }
 .small-btn { border: none; background: #1554d6; color: #fff; border-radius: 6px; padding: 5px 12px; font-weight: 700; cursor: pointer; font-size: .85em; }
 .small-btn.gray { background: #888; }
 
-#drillMain { flex: 1 1 auto; display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 12px; min-height: 0; }
+#drillMain, #flowMain { flex: 1 1 auto; display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 12px; min-height: 0; }
 #leftCol { display: flex; flex-direction: column; align-items: center; gap: 14px; min-width: 0; }
 
 /* board, in the look of the whiteboard drill: grey chips on a light card */
@@ -102,8 +103,8 @@ body { font-family: "Segoe UI", Arial, sans-serif; background: #f2f2f5; color: #
 #feedback .bad { color: #c0392b; font-weight: 700; }
 #feedback .cont { color: #888; font-size: .85em; }
 
-#historyCol { background: #fff; border: 1px solid #ddd; border-radius: 8px; padding: 10px 12px; overflow-y: auto; max-height: calc(100vh - 90px); }
-#historyCol h3 { margin: 0 0 8px; font-size: .8em; color: #8892a6; text-transform: uppercase; letter-spacing: .05em; }
+#historyCol, #flowHistoryCol { background: #fff; border: 1px solid #ddd; border-radius: 8px; padding: 10px 12px; overflow-y: auto; max-height: calc(100vh - 90px); }
+#historyCol h3, #flowHistoryCol h3 { margin: 0 0 8px; font-size: .8em; color: #8892a6; text-transform: uppercase; letter-spacing: .05em; }
 .h-item { border-bottom: 1px solid #f0f0f0; padding: 5px 0; font-size: .8em; }
 .h-item .h-l { font-weight: 700; }
 .h-item .h-a { font-family: Consolas, monospace; color: #555; }
@@ -141,6 +142,22 @@ body { font-family: "Segoe UI", Arial, sans-serif; background: #f2f2f5; color: #
 .key { display: inline-block; width: 12px; height: 12px; border-radius: 3px; vertical-align: middle; margin-right: 4px; }
 .key.n { background: #fff1e0; outline: 2px solid #e67e22; } .key.r { background: #e7f7ec; outline: 2px solid #1fa855; }
 
+/* ---------------------------------------------------------------- flow */
+#flowCard {
+  background: #fff; border: 2px solid #222; border-radius: 10px; padding: 36px 22px 22px; align-self: start;
+  display: flex; flex-direction: column; align-items: center; gap: 18px; min-width: 0;
+}
+#flowExpr { font-size: 2.3em; font-weight: 800; text-align: center; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+#flowForm { display: flex; gap: 12px; align-items: center; }
+#flowIn {
+  width: 180px; max-width: 60vw; font-size: 1.8em; padding: 8px 10px; border: 2px solid #1554d6; border-radius: 8px;
+  text-align: center; font-variant-numeric: tabular-nums;
+}
+#flowIn:focus { outline: none; box-shadow: 0 0 0 3px rgba(21, 84, 214, .2); }
+#flowIn.shake { border-color: #c0392b; animation: shake .25s; }
+@keyframes shake { 25% { transform: translateX(-5px); } 75% { transform: translateX(5px); } }
+#flowFeedback { min-height: 1.4em; font-size: .9em; text-align: center; }
+
 /* ---------------------------------------------------------------- results */
 #resultsScreen { flex: 1 1 auto; display: flex; align-items: center; justify-content: center; }
 .results-card { background: #fff; border-radius: 12px; padding: 24px 32px; box-shadow: 0 8px 24px rgba(0,0,0,.15); text-align: center; width: min(100%, 680px); }
@@ -155,10 +172,61 @@ body { font-family: "Segoe UI", Arial, sans-serif; background: #f2f2f5; color: #
 .results-actions .start-btn { width: auto; padding: 10px 26px; margin: 0; }
 
 @media (max-width: 900px) {
-  #drillMain { grid-template-columns: 1fr; }
-  #historyCol { max-height: 200px; }
+  #drillMain, #flowMain { grid-template-columns: 1fr; }
+  #historyCol, #flowHistoryCol { max-height: 200px; }
   .chip { min-width: 0; font-size: 1.1em; }
   .bd-grid { grid-template-columns: 1fr 60px 1fr; }
   .ex-body { grid-template-columns: 1fr; }
   #drillTop { padding-right: 16px; }
 }
+
+/* ---------------------------------------------------------------- flow: what the sum is */
+#flowWhat { font-size: .85em; margin-top: -10px; min-height: 1.2em; }
+
+/* ---------------------------------------------------------------- TTF-style sheet */
+.sheetwrap { overflow-x: auto; }
+table.sheet { border-collapse: collapse; font-variant-numeric: tabular-nums; font-size: .95em; margin: 0 auto; background: #fff; }
+.sheet th { font-weight: 700; padding: 4px 8px; border-bottom: 2px solid #222; text-align: right; white-space: nowrap; }
+.sheet th.sx { text-align: center; border-bottom: 1px solid #ccc; }
+.sheet th small { display: block; font-weight: 400; color: #777; font-size: .8em; }
+.sheet td { padding: 3px 8px; border-bottom: 1px solid #eee; text-align: right; white-space: nowrap; }
+.sheet .sk { text-align: left; font-weight: 800; color: #0c7a4e; }
+.sheet .px { font-weight: 700; }
+.sheet .dl { color: #888; font-size: .85em; }
+.sheet .gap { border-left: 2px solid #ddd; }
+.sheet .atm { background: #ffe1e8; }
+.sheet .hl { outline: 3px solid #1fa855; outline-offset: -3px; background: #e7f7ec; }
+#ysSheet { background: #fff; border-radius: 8px; box-shadow: 0 2px 10px rgba(0,0,0,.12); padding: 10px 14px; }
+#ysSheet .bd-meta { margin-top: 6px; }
+
+/* ---------------------------------------------------------------- yours / mine */
+#speedScreen { flex: 1 1 auto; display: flex; flex-direction: column; gap: 10px; }
+#ysTop { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; font-size: 1.1em; padding: 8px 130px 8px 16px; background: #fff; border: 1px solid #ddd; border-radius: 8px; }
+#ysTop b { color: #1554d6; }
+#ysTimer { font-weight: 700; font-variant-numeric: tabular-nums; font-size: 1.15em; }
+#ysMain { flex: 1 1 auto; display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 12px; min-height: 0; }
+#ysLeft { display: flex; flex-direction: column; align-items: stretch; gap: 12px; min-width: 0; }
+#ysCard { background: #fff; border: 2px solid #222; border-radius: 10px; padding: 12px 22px 14px; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+#ysStruct { font-size: 1.35em; font-weight: 800; text-align: center; }
+#ysPrice { font-size: 2.4em; font-weight: 800; font-variant-numeric: tabular-nums; }
+#ysPrice.bid { color: #1a7a3c; } #ysPrice.offer { color: #b0123f; }
+.ysbarwrap { width: min(100%, 420px); height: 6px; background: #eee; border-radius: 3px; overflow: hidden; }
+#ysBar { height: 100%; width: 0; background: #8892a6; }
+#ysBtns { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; margin-top: 4px; }
+.ys-btn { border: none; border-radius: 8px; padding: 10px 22px; font-weight: 800; font-size: 1.05em; color: #fff; cursor: pointer; min-width: 120px; }
+.ys-btn small { font-weight: 600; opacity: .8; margin-left: 6px; }
+.ys-btn.yours { background: #1a8a3c; } .ys-btn.mine { background: #b0123f; } .ys-btn.pass { background: #888; }
+#ysFeedback { min-height: 2.8em; text-align: center; line-height: 1.45; }
+#ysFeedback .good { color: #1a8a3c; font-weight: 700; } #ysFeedback .bad { color: #c0392b; font-weight: 700; }
+#ysHistoryCol { background: #fff; border: 1px solid #ddd; border-radius: 8px; padding: 10px 12px; overflow-y: auto; max-height: calc(100vh - 90px); }
+#ysHistoryCol h3 { margin: 0 0 8px; font-size: .8em; color: #8892a6; text-transform: uppercase; letter-spacing: .05em; }
+.ex-body .sheetwrap table.sheet { font-size: .8em; }
+@media (max-width: 900px) {
+  #ysMain { grid-template-columns: 1fr; }
+  #ysHistoryCol { max-height: 200px; }
+  #ysTop { padding-right: 16px; }
+  table.sheet { font-size: .8em; }
+}
+
+.sheet td.up { background: #c9f0d6; transition: background .4s; }
+.sheet td.down { background: #f6cccc; transition: background .4s; }

@@ -14,22 +14,62 @@
   <section id="configScreen">
     <div class="home-card">
       <h2>Mental Math Drill</h2>
-      <p class="sub">A full board of theos and widths. Price the combos underneath it as fast as you can, as a theo and total width or as your market (bid / offer). Widths are the tightest the board can make. Rates are zero.</p>
+      <div class="cfg-row cfg-radiogroup mode-row">
+        <span class="cfg-label">Mode:</span>
+        <label><input type="radio" name="mode" value="board"> Board</label>
+        <label><input type="radio" name="mode" value="flow"> Flow</label>
+        <label><input type="radio" name="mode" value="speed"> Yours / Mine</label>
+      </div>
+      <p class="sub" id="modeSub"></p>
 
       <div class="cfg-section">
         <h3>Market</h3>
-        <div class="cfg-row cfg-radiogroup">
+        <div class="cfg-row cfg-radiogroup" data-modes="board">
           <span class="cfg-label">Delta-1:</span>
           <label><input type="radio" name="delta1" value="future"> Future</label>
           <label><input type="radio" name="delta1" value="stock"> Stock</label>
         </div>
-        <div class="cfg-row cfg-radiogroup">
+        <div class="cfg-row cfg-radiogroup" data-modes="board flow">
           <span class="cfg-label">Tick size:</span>
           <label><input type="radio" name="tick" value="1"> 0.01</label>
           <label><input type="radio" name="tick" value="2"> 0.02</label>
           <label><input type="radio" name="tick" value="5"> 0.05</label>
         </div>
-        <div class="cfg-row">
+        <div class="cfg-row cfg-radiogroup" data-modes="flow">
+          <span class="cfg-label">Numbers:</span>
+          <label><input type="radio" name="flowNums" value="ttf"> TTF sheet</label>
+          <label><input type="radio" name="flowNums" value="wide"> Wide range (0.05–200)</label>
+        </div>
+        <div class="cfg-row cfg-radiogroup" data-modes="flow">
+          <span class="cfg-label">Legs:</span>
+          <label><input type="radio" name="flowLegs" value="2"> 2 only</label>
+          <label><input type="radio" name="flowLegs" value="3"> Up to 3</label>
+          <label><input type="radio" name="flowLegs" value="4"> Up to 4</label>
+        </div>
+        <div class="cfg-row cfg-radiogroup" data-modes="speed">
+          <span class="cfg-label">Expiries:</span>
+          <label><input type="radio" name="ysExp" value="1"> 1</label>
+          <label><input type="radio" name="ysExp" value="2"> 2</label>
+          <label><input type="radio" name="ysExp" value="3"> 3</label>
+        </div>
+        <div class="cfg-row cfg-radiogroup" data-modes="speed">
+          <span class="cfg-label">Strike step:</span>
+          <label><input type="radio" name="ysStep" value="0.5"> 0.50</label>
+          <label><input type="radio" name="ysStep" value="1"> 1.00</label>
+          <span class="cfg-label">· prices to 0.01</span>
+        </div>
+        <div class="cfg-row cfg-toggles" data-modes="speed">
+          <label class="cfg-toggle"><input type="checkbox" id="cfgYsMove"> Market moves every 20 calls (new prices, same strikes)</label>
+        </div>
+        <div class="cfg-row" data-modes="speed">
+          <label class="slider-label">Strikes each side of the money <b id="ysSideLabel"></b></label>
+          <div class="slider-row">
+            <span class="slider-end">3</span>
+            <input type="range" id="cfgYsSide" min="3" max="6" step="1">
+            <span class="slider-end">6</span>
+          </div>
+        </div>
+        <div class="cfg-row" data-modes="board">
           <label class="slider-label">Strikes <b id="strikesLabel"></b></label>
           <div class="slider-row">
             <span class="slider-end">3</span>
@@ -39,7 +79,7 @@
         </div>
       </div>
 
-      <div class="cfg-section">
+      <div class="cfg-section" data-modes="board speed">
         <h3>Combos</h3>
         <div class="cfg-row cfg-radiogroup">
           <span class="cfg-label">Level:</span>
@@ -47,13 +87,24 @@
           <label><input type="radio" name="level" value="advanced"> Advanced</label>
         </div>
         <p class="hint" id="levelHint"></p>
-        <div class="cfg-row cfg-radiogroup">
+        <div class="cfg-row cfg-toggles" data-modes="speed">
+          <label class="cfg-toggle"><input type="checkbox" id="cfgYsCal"> Calendars (call and put; straddle calendars on Advanced), with 2+ expiries</label>
+        </div>
+        <div class="cfg-row" data-modes="speed">
+          <label class="slider-label">Rival reaction time <b id="ysRivalLabel"></b></label>
+          <div class="slider-row">
+            <span class="slider-end">1s</span>
+            <input type="range" id="cfgYsRival" min="1" max="20" step="0.5">
+            <span class="slider-end">20s</span>
+          </div>
+        </div>
+        <div class="cfg-row cfg-radiogroup" data-modes="board">
           <span class="cfg-label">Answer as:</span>
           <label><input type="radio" name="answer" value="theo"> Theo + width</label>
           <label><input type="radio" name="answer" value="market"> Bid / offer</label>
         </div>
-        <p class="hint" id="answerHint"></p>
-        <div class="cfg-row cfg-toggles">
+        <p class="hint" id="answerHint" data-modes="board"></p>
+        <div class="cfg-row cfg-toggles" data-modes="board">
           <label class="cfg-toggle"><input type="checkbox" id="cfgDynamic"> Dynamic: the market moves every 5 combos</label>
           <label class="cfg-toggle"><input type="checkbox" id="cfgShowLegs"> Show the legs under each combo</label>
         </div>
@@ -111,6 +162,60 @@
     <div id="toast" class="hidden"></div>
   </section>
 
+  <!-- ============================== FLOW ============================== -->
+  <section id="flowScreen" class="hidden">
+    <div id="flowTop">
+      <div>Score: <b id="flowScore">0</b></div>
+      <div id="flowTimer">0:00</div>
+      <div class="top-right"><button id="flowEndBtn" class="small-btn">End</button></div>
+    </div>
+    <div id="flowMain">
+      <div id="flowCard">
+        <div id="flowExpr"></div>
+        <div id="flowWhat" class="muted"></div>
+        <form id="flowForm" autocomplete="off">
+          <input id="flowIn" inputmode="decimal" placeholder="0.00">
+          <button type="button" id="flowSkipBtn" class="small-btn gray">Skip</button>
+        </form>
+        <div id="flowFeedback" class="muted">It moves on as soon as your answer is right. Negatives are fine.</div>
+      </div>
+      <aside id="flowHistoryCol">
+        <h3>Answers</h3>
+        <div id="flowHistory"></div>
+      </aside>
+    </div>
+  </section>
+
+  <!-- ============================== YOURS / MINE ============================== -->
+  <section id="speedScreen" class="hidden">
+    <div id="ysTop">
+      <div>Score: <b id="ysScore">0</b></div>
+      <div id="ysTimer">0:00</div>
+      <div class="top-right"><button id="ysEndBtn" class="small-btn">End</button></div>
+    </div>
+    <div id="ysMain">
+      <div id="ysLeft">
+        <div id="ysSheet" class="sheetwrap"></div>
+        <div id="ysCard">
+          <div id="ysCount" class="muted"></div>
+          <div id="ysStruct"></div>
+          <div id="ysPrice"></div>
+          <div class="ysbarwrap"><div id="ysBar"></div></div>
+          <div id="ysBtns">
+            <button id="btnYours" class="ys-btn yours">Yours <small>Y</small></button>
+            <button id="btnMine" class="ys-btn mine">Mine <small>M</small></button>
+            <button id="btnPass" class="ys-btn pass">Pass <small>Space</small></button>
+          </div>
+          <div id="ysFeedback"></div>
+        </div>
+      </div>
+      <aside id="ysHistoryCol">
+        <h3>Calls</h3>
+        <div id="ysHistory"></div>
+      </aside>
+    </div>
+  </section>
+
   <!-- ============================== RESULTS ============================== -->
   <section id="resultsScreen" class="hidden">
     <div class="results-card">
@@ -130,6 +235,9 @@
 
 <script src="js/board.js"></script>
 <script src="js/combos.js"></script>
+<script src="js/sheet.js"></script>
+<script src="js/flow.js"></script>
+<script src="js/speed.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>
